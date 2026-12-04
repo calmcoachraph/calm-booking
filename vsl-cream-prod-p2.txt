@@ -221,7 +221,7 @@
         </figure>
         <figure class="review">
           <div class="review-stars" role="img" aria-label="Rated 5 out of 5 stars"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg></div>
-          <blockquote class="review-quote">&ldquo;Coach, it&rsquo;s crazy. But Coach, you&rsquo;re a coach, how the hell did you know? But Coach, how the hell did you know. It&rsquo;s crazy! It&rsquo;s almost like she&rsquo;s witnessing a different version of me.&rdquo;</blockquote>
+          <blockquote class="review-quote">&ldquo;Coach it&rsquo;s crazy! How the hell did you know? It&rsquo;s almost like she&rsquo;s witnessing a different version of me!&rdquo;</blockquote>
           <figcaption class="review-who">Senior HR Executive &middot; Poland 🇵🇱 &middot; Married 6 years</figcaption>
         </figure>
         <figure class="review">
