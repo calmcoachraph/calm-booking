@@ -1,3 +1,4 @@
+  </head>
   <body>
     <div class="bg-layer" aria-hidden="true"></div>
     <main class="page">
@@ -246,4 +247,3 @@
       <span class="sticky-pick" id="stickyPick"></span>
       <button type="button" class="sticky-btn" id="stickyBookBtn" tabindex="-1">Book a Private Call</button>
     </div>
-
