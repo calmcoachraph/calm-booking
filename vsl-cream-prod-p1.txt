@@ -1844,6 +1844,7 @@
 
       @media (max-width: 480px) {
         .page { padding: 26px 26px 24px; }
+        .book { margin-left: -12px; margin-right: -12px; }
         .eyebrow { margin-bottom: 26px; }
         .video-wrap { max-width: 80vw; }
         .letter p, .letter-steps li { font-size: 15.5px; }
@@ -1865,4 +1866,3 @@
         .back-link:active, .ack-row:active, .edit-link:active, .final-door-link:active { transform: none; }
       }
     </style>
-  </head>
