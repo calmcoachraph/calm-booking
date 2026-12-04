@@ -1,0 +1,1035 @@
+    <script>
+      
+      // Booking flow (stepped preview): day -> time -> one single-scroll form (details + questions + confirm) -> booked.
+      // Slots are stored as ISO timestamps in Eastern Time and rendered
+      // converted into the visitor's local timezone, grouped by local day.
+      (function () {
+        var ET = "America/New_York";
+        var SLOTS = [
+          "2026-12-04T13:00:00-05:00",
+          "2026-12-04T14:00:00-05:00",
+          "2026-12-04T16:00:00-05:00",
+          "2026-12-07T13:00:00-05:00",
+          "2026-12-07T14:00:00-05:00",
+          "2026-12-07T15:00:00-05:00",
+          "2026-12-07T16:00:00-05:00",
+          "2026-12-07T17:00:00-05:00",
+          "2026-12-07T18:00:00-05:00",
+          "2026-12-07T19:00:00-05:00",
+          "2026-12-08T13:00:00-05:00",
+          "2026-12-08T15:00:00-05:00",
+          "2026-12-08T16:00:00-05:00",
+          "2026-12-08T17:00:00-05:00",
+          "2026-12-08T18:00:00-05:00",
+          "2026-12-08T19:00:00-05:00"
+        ];
+
+        // CREAM WORKING COPY (Dec 3, 2026): the current live page rebuilt
+        // in the cream skin for Coach's tweaks. PREVIEW_MODE is on in this
+        // copy — picks and answers run the full flow, but no lead or
+        // booking leaves this page. The live black page is untouched.
+        // Production wiring (Oct 26 build spec): live slots feed,
+        // Lead Save + Book Call webhooks, gated confirmation redirect.
+        var SLOTS_FEED_URL = "https://raw.githubusercontent.com/calmcoachraph/calm-booking/main/slots.json";
+        var LEAD_SAVE_URL = "https://services.leadconnectorhq.com/hooks/bwnJzrBmRUq76lvytxyM/webhook-trigger/ad6af3d3-125f-4e3e-9112-55df684f3db6";
+        var BOOK_CALL_URL = "https://services.leadconnectorhq.com/hooks/bwnJzrBmRUq76lvytxyM/webhook-trigger/13be3ab5-4a1f-4249-a8ed-79c1cb6bb4f1";
+        var CONFIRM_URL = "https://offer.calm-enterprises-inc.com/private-clarity-call-form-filled-out";
+
+        // PREVIEW MODE (stepped-flow preview build): every POST the
+        // page would send is intercepted in postJSON below — nothing
+        // leaves this page, so no lead or booking can reach HighLevel
+        // from this file. Payloads are still built exactly as
+        // production builds them and are logged to the console so the
+        // wiring can be inspected. The live slots feed (a read-only
+        // GET) stays live so real days and times show.
+        var PREVIEW_MODE = false;
+
+        function splitName(full) {
+          var t = (full || "").trim();
+          var i = t.indexOf(" ");
+          if (i < 0) return { firstName: t, lastName: "" };
+          return { firstName: t.slice(0, i), lastName: t.slice(i + 1).trim() };
+        }
+
+        function postJSON(url, body) {
+          if (PREVIEW_MODE) {
+            if (window.console && console.log) {
+              console.log("[preview] POST blocked — nothing sent:", url, body);
+            }
+            return Promise.resolve({ ok: true, preview: true });
+          }
+          return fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body)
+          });
+        }
+
+        function fireLeadSave(email, fullName, phone) {
+          var parts = splitName(fullName);
+          postJSON(LEAD_SAVE_URL, {
+            email: email,
+            firstName: parts.firstName,
+            lastName: parts.lastName,
+            phone: phone || ""
+          }).catch(function () { /* lead save never blocks the flow */ });
+        }
+
+        var etStartFmt = new Intl.DateTimeFormat("en-US", {
+          timeZone: ET, year: "numeric", month: "2-digit", day: "2-digit",
+          hour: "2-digit", minute: "2-digit", hour12: true
+        });
+
+        function slotStartET(d) {
+          var p = {};
+          etStartFmt.formatToParts(d).forEach(function (part) { p[part.type] = part.value; });
+          return p.year + "-" + p.month + "-" + p.day + " " + p.hour + ":" + p.minute + " " + p.dayPeriod;
+        }
+
+        var dayKeyFmt = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" });
+        var etKeyFmt = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: ET });
+        var dowFmt = new Intl.DateTimeFormat("en-US", { weekday: "long" });
+        var mdFmt = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric" });
+        var timeFmt = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
+        var etDayFmt = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: ET });
+        var etTimeFmt = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: ET });
+
+        // Group slot ISO strings by the visitor's local calendar day.
+        function buildGroups(isoList) {
+          var list = [];
+          var byKey = {};
+          isoList.forEach(function (iso) {
+            var d = new Date(iso);
+            if (isNaN(d.getTime())) return;
+            var key = dayKeyFmt.format(d);
+            if (!byKey[key]) {
+              byKey[key] = { key: key, date: d, slots: [] };
+              list.push(byKey[key]);
+            }
+            byKey[key].slots.push(d);
+          });
+          list.sort(function (a, b) { return a.date - b.date; });
+          list.forEach(function (g) {
+            g.slots.sort(function (a, b) { return a - b; });
+          });
+          return list;
+        }
+        var groups = buildGroups(SLOTS);
+
+        var dayCards = document.getElementById("dayCards");
+        // Calendly-style time zone line — zone name plus the current
+        // local time — filled into every .tz-name slot on the page
+        // (under the calendar, on the time screen, on Enter Details).
+        var tzNameEls = document.querySelectorAll(".tz-name");
+        if (tzNameEls.length) {
+          var visitorTz = "";
+          try {
+            visitorTz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+          } catch (e) { /* timezone name is a reassurance only, never a blocker */ }
+          var tzPretty = visitorTz ? visitorTz.replace(/_/g, " ") : "Your time zone";
+          var tzDisplay = tzPretty + " (" + timeFmt.format(new Date()) + ")";
+          for (var tzi = 0; tzi < tzNameEls.length; tzi++) {
+            tzNameEls[tzi].textContent = tzDisplay;
+          }
+        }
+        var slotArea = document.getElementById("slotArea");
+        var slotLabel = document.getElementById("slotLabel");
+        var slotDayline = document.getElementById("slotDayline");
+        var chipsEl = document.getElementById("chips");
+        var dayStep = document.getElementById("dayStep");
+        var timeStep = document.getElementById("timeStep");
+        var stepHint = document.getElementById("stepHint");
+        var formStep = document.getElementById("formStep");
+        var doneStep = document.getElementById("doneStep");
+        var formChosen = document.getElementById("formChosen");
+        var form = document.getElementById("bookForm");
+        var formError = document.getElementById("formError");
+        var backLink = document.getElementById("backLink");
+        var doneWhen = document.getElementById("doneWhen");
+        var bookSection = document.getElementById("book");
+        var ackRow = document.getElementById("ackRow");
+        var finalBtn = document.getElementById("finalBtn");
+        var videoWrap = document.getElementById("videoWrap");
+        var videoBookBtn = document.getElementById("videoBookBtn");
+        var heroBookBtn = document.getElementById("heroBookBtn");
+        var finalDoorBtn = document.getElementById("finalDoorBtn");
+        var stickyBar = document.getElementById("stickyBar");
+        var stickyPick = document.getElementById("stickyPick");
+        var stickyBookBtn = document.getElementById("stickyBookBtn");
+
+        var selectedSlot = null;
+        var dayPicked = false;
+        var visitorName = "";
+        var visitorEmail = "";
+        var bookedDone = false;
+        var videoVisible = true;
+        var bookVisible = false;
+
+        var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+        function haptic(ms) {
+          try {
+            if (navigator.vibrate) navigator.vibrate(ms);
+          } catch (e) { /* haptics are a bonus, never a blocker */ }
+        }
+
+        // Guided auto-advance at the pick moment: picking a DAY calmly
+        // glides him to the TIMES, picking a TIME calmly glides him to
+        // the summary + Continue — no manual scrolling, no work left
+        // for him. scrollIntoView stays banned — when this markup is
+        // embedded in a host page (the funnel), it scrolls every
+        // scrollable ancestor, not just this window, and throws him
+        // back to the top. All motion here is a window-level scrollTo
+        // computed from the target's position (the same safe technique
+        // the stage transitions use), clamped so it can never land
+        // above the booking block or at the page top. If the target
+        // is already comfortably in view, nothing moves — no yank.
+        function captureScrollY() {
+          return window.scrollY || document.documentElement.scrollTop || 0;
+        }
+
+        function guardScrollPosition(y) {
+          function restore() {
+            if (captureScrollY() < y - 120) {
+              try {
+                window.scrollTo({ top: y, left: 0, behavior: "instant" });
+              } catch (e) {
+                window.scrollTo(0, y);
+              }
+            }
+          }
+          if ("requestAnimationFrame" in window) requestAnimationFrame(restore);
+          setTimeout(restore, 80);
+          setTimeout(restore, 250);
+        }
+
+        function bookTopY() {
+          if (!bookSection) return 0;
+          var r = bookSection.getBoundingClientRect();
+          var y = captureScrollY() + r.top - 12;
+          return y > 0 ? y : 0;
+        }
+
+        function guidedAdvanceTo(el) {
+          if (!el) return;
+          function run() {
+            var rect = el.getBoundingClientRect();
+            // Already comfortably in front of him — leave him be.
+            if (rect.top >= 64 && rect.bottom <= window.innerHeight - 12) return;
+            var y = captureScrollY() + rect.top - 20;
+            var minY = bookTopY();
+            if (y < minY) y = minY;
+            if (y < 0) y = 0;
+            try {
+              window.scrollTo({ top: y, left: 0, behavior: reduceMotion ? "auto" : "smooth" });
+            } catch (e) {
+              window.scrollTo(0, y);
+            }
+          }
+          // Wait two frames so the just-opened area has laid out.
+          if ("requestAnimationFrame" in window) {
+            requestAnimationFrame(function () { requestAnimationFrame(run); });
+          } else {
+            setTimeout(run, 30);
+          }
+        }
+
+        // Deliberate navigation (a CTA tap, a step change, a validation
+        // nudge) anchors with window.scrollTo computed from the target's
+        // position — never scrollIntoView, which also scrolls ancestor
+        // containers of an embedding host page and can land him at the
+        // host's top instead of at the booking block.
+        function scrollWindowToEl(el, center) {
+          if (!el) return;
+          var rect = el.getBoundingClientRect();
+          var y = captureScrollY() + rect.top - 12;
+          if (center) {
+            y = captureScrollY() + rect.top - Math.max(0, (window.innerHeight - rect.height) / 2);
+          }
+          if (y < 0) y = 0;
+          try {
+            window.scrollTo({ top: y, left: 0, behavior: reduceMotion ? "auto" : "smooth" });
+          } catch (e) {
+            window.scrollTo(0, y);
+          }
+        }
+
+        function dayHeading(d) {
+          return dowFmt.format(d) + ", " + mdFmt.format(d);
+        }
+
+        var dowShortFmt = new Intl.DateTimeFormat("en-US", { weekday: "short" });
+        var mdShortFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
+
+        function scrollToBooking() {
+          haptic(10);
+          // The flow's current step is already the visible one inside the
+          // booking section, so scrolling to the section lands him exactly
+          // where he left off — no state is touched, only position.
+          scrollWindowToEl(bookSection, false);
+        }
+
+        function updateStickyPick() {
+          if (selectedSlot) {
+            stickyPick.textContent =
+              dowShortFmt.format(selectedSlot) + ", " + mdShortFmt.format(selectedSlot) +
+              " · " + timeFmt.format(selectedSlot) + " your time";
+            stickyPick.classList.add("show");
+            stickyBar.classList.remove("no-pick");
+          } else {
+            stickyPick.textContent = "";
+            stickyPick.classList.remove("show");
+            stickyBar.classList.add("no-pick");
+          }
+        }
+
+        function updateStickyVisibility() {
+          var show = !bookedDone && !videoVisible && !bookVisible;
+          stickyBar.classList.toggle("show", show);
+          stickyBar.setAttribute("aria-hidden", show ? "false" : "true");
+          stickyBookBtn.tabIndex = show ? 0 : -1;
+        }
+
+        if (heroBookBtn) heroBookBtn.addEventListener("click", scrollToBooking);
+        if (videoBookBtn) videoBookBtn.addEventListener("click", scrollToBooking);
+        if (stickyBookBtn) stickyBookBtn.addEventListener("click", scrollToBooking);
+        if (finalDoorBtn) finalDoorBtn.addEventListener("click", scrollToBooking);
+
+        if ("IntersectionObserver" in window) {
+          var videoObs = new IntersectionObserver(function (entries) {
+            entries.forEach(function (e) { videoVisible = e.isIntersecting; });
+            updateStickyVisibility();
+          }, { threshold: 0.01 });
+          if (videoWrap) videoObs.observe(videoWrap);
+          var bookObs = new IntersectionObserver(function (entries) {
+            entries.forEach(function (e) { bookVisible = e.isIntersecting; });
+            updateStickyVisibility();
+          }, { threshold: 0.01 });
+          bookObs.observe(bookSection);
+        } else {
+          // Fallback: poll positions on scroll.
+          var checkPos = function () {
+            if (videoWrap) {
+              var vr = videoWrap.getBoundingClientRect();
+              videoVisible = vr.bottom > 0 && vr.top < window.innerHeight;
+            }
+            var br = bookSection.getBoundingClientRect();
+            bookVisible = br.bottom > 0 && br.top < window.innerHeight;
+            updateStickyVisibility();
+          };
+          window.addEventListener("scroll", checkPos, { passive: true });
+          checkPos();
+        }
+
+        // Calendly-style month calendar: a real month grid on the
+        // left, the picked day's times listed on the right. Only days
+        // carrying open slots are tappable; every other day of the
+        // month sits muted, exactly like Calendly shows it.
+        var calCursor = null;
+        var selectedGroup = null;
+        var calTitle = document.getElementById("calTitle");
+        var calGrid = document.getElementById("calGrid");
+        var calPrevBtn = document.getElementById("calPrev");
+        var calNextBtn = document.getElementById("calNext");
+        var monthTitleFmt = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" });
+
+        function groupByKey(key) {
+          for (var i = 0; i < groups.length; i++) {
+            if (dayKeyFmt.format(groups[i].date) === key) return groups[i];
+          }
+          return null;
+        }
+
+        function shiftMonth(delta) {
+          if (!calCursor || !groups.length) return;
+          var next = new Date(calCursor.getFullYear(), calCursor.getMonth() + delta, 1);
+          var first = new Date(groups[0].date.getFullYear(), groups[0].date.getMonth(), 1);
+          var lastG = groups[groups.length - 1];
+          var last = new Date(lastG.date.getFullYear(), lastG.date.getMonth(), 1);
+          if (next < first || next > last) return;
+          calCursor = next;
+          haptic(10);
+          renderCalendar();
+        }
+
+        function renderCalendar() {
+          if (!calGrid || !groups.length) return;
+          if (!calCursor) {
+            var base = selectedGroup ? selectedGroup.date : groups[0].date;
+            calCursor = new Date(base.getFullYear(), base.getMonth(), 1);
+          }
+          calTitle.textContent = monthTitleFmt.format(calCursor);
+          var year = calCursor.getFullYear();
+          var month = calCursor.getMonth();
+          var firstDow = new Date(year, month, 1).getDay();
+          var daysInMonth = new Date(year, month + 1, 0).getDate();
+          calGrid.innerHTML = "";
+          for (var b = 0; b < firstDow; b++) {
+            var blank = document.createElement("span");
+            blank.className = "cal-blank";
+            calGrid.appendChild(blank);
+          }
+          for (var dnum = 1; dnum <= daysInMonth; dnum++) {
+            (function (n) {
+              var date = new Date(year, month, n);
+              var g = groupByKey(dayKeyFmt.format(date));
+              var btn = document.createElement("button");
+              btn.type = "button";
+              btn.className = "cal-day";
+              btn.textContent = String(n);
+              if (!g) {
+                btn.disabled = true;
+              } else {
+                var on = g === selectedGroup;
+                btn.classList.toggle("selected", on);
+                btn.setAttribute("aria-pressed", on ? "true" : "false");
+                btn.setAttribute("aria-label", dayHeading(g.date) + " — " + g.slots.length + (g.slots.length === 1 ? " time" : " times") + " open");
+                btn.addEventListener("click", function () { selectDay(g); });
+              }
+              calGrid.appendChild(btn);
+            })(dnum);
+          }
+          var first = new Date(groups[0].date.getFullYear(), groups[0].date.getMonth(), 1);
+          var lastG = groups[groups.length - 1];
+          var last = new Date(lastG.date.getFullYear(), lastG.date.getMonth(), 1);
+          if (calPrevBtn) calPrevBtn.disabled = calCursor <= first;
+          if (calNextBtn) calNextBtn.disabled = calCursor >= last;
+        }
+
+        function renderDays() {
+          renderCalendar();
+        }
+
+        // Tapping a day moves him to the Select a Time screen, the
+        // way Calendly does it on a phone: the day name and date sit
+        // up top, the day's times list underneath.
+        function selectDay(g, isAuto) {
+          selectedSlot = null;
+          selectedGroup = g;
+          if (!isAuto) dayPicked = true;
+          updateStickyPick();
+          haptic(10);
+          var nameEl = document.getElementById("timeDayName");
+          var dateEl = document.getElementById("timeDayDate");
+          if (nameEl) nameEl.textContent = dowFmt.format(g.date);
+          if (dateEl) dateEl.textContent = mdFmt.format(g.date) + ", " + g.date.getFullYear();
+          renderChips(g);
+          renderCalendar();
+          if (!isAuto) showStep("time");
+        }
+
+        function renderChips(g) {
+          chipsEl.innerHTML = "";
+          g.slots.forEach(function (d) {
+            var row = document.createElement("div");
+            row.className = "slot-row";
+            var chip = document.createElement("button");
+            chip.type = "button";
+            chip.className = "chip";
+            var label = document.createElement("span");
+            label.className = "chip-time";
+            label.textContent = timeFmt.format(d);
+            chip.appendChild(label);
+            chip.setAttribute("aria-pressed", "false");
+            chip.setAttribute("aria-label", timeFmt.format(d) + " on " + dayHeading(d));
+            chip.addEventListener("click", function () { selectSlot(d, chip, row); });
+            var next = document.createElement("button");
+            next.type = "button";
+            next.className = "slot-next";
+            next.textContent = "Next";
+            next.setAttribute("aria-label", "Continue with " + timeFmt.format(d) + " on " + dayHeading(d));
+            next.addEventListener("click", function () { goToDetails(); });
+            row.appendChild(chip);
+            row.appendChild(next);
+            chipsEl.appendChild(row);
+          });
+        }
+
+        // Tapping a time splits its row in two, Calendly-style: the
+        // picked time on the left, a gold Next on the right. Next is
+        // what carries him to Enter Details.
+        function selectSlot(d, chip, row) {
+          selectedSlot = d;
+          updateStickyPick();
+          haptic(10);
+          var rows = chipsEl.querySelectorAll(".slot-row");
+          for (var i = 0; i < rows.length; i++) {
+            rows[i].classList.remove("has-next");
+          }
+          var all = chipsEl.querySelectorAll(".chip");
+          for (var j = 0; j < all.length; j++) {
+            all[j].classList.remove("selected");
+            all[j].setAttribute("aria-pressed", "false");
+          }
+          chip.classList.add("selected");
+          chip.setAttribute("aria-pressed", "true");
+          if (row) row.classList.add("has-next");
+        }
+
+        function goToDetails() {
+          if (!selectedSlot) return;
+          var d = selectedSlot;
+          formChosen.textContent =
+            "Your private call — " + dayHeading(d) + ", " + timeFmt.format(d) +
+            " your time · 30 minutes · Zoom";
+          var whenEl = document.getElementById("formWhen");
+          if (whenEl) {
+            var end = new Date(d.getTime() + 30 * 60 * 1000);
+            whenEl.textContent =
+              timeFmt.format(d).replace(" ", "").toLowerCase() + " - " +
+              timeFmt.format(end).replace(" ", "").toLowerCase() + ", " +
+              dayHeading(d);
+          }
+          showStep("form");
+        }
+
+        var stepEls = { day: dayStep, time: timeStep, form: formStep, done: doneStep };
+        var stepProgress = { day: "25%", time: "50%", form: "75%", done: "100%" };
+        var stepHints = { day: "25% complete", time: "50% complete", form: "75% complete", done: "" };
+        var currentStep = "day";
+
+        function showStep(step, isBack) {
+          if (step === currentStep) return;
+          var from = stepEls[currentStep];
+          var to = stepEls[step];
+          currentStep = step;
+          if (step === "done") {
+            bookedDone = true;
+            updateStickyVisibility();
+          }
+          if (stepHint) {
+            stepHint.textContent = stepHints[step] || "";
+            stepHint.style.display = step === "done" ? "none" : "";
+          }
+          if (!isBack) haptic(15);
+          function swap() {
+            // One stage at a time, strictly: hide every stage, then show
+            // only the target. A finished stage leaves nothing behind in
+            // the block but its slim recap inside the next stage (the
+            // picked-time line above the details form, the recap card
+            // above the questionnaire) — never its full section stacked
+            // under the new one.
+            for (var key in stepEls) {
+              var stageEl = stepEls[key];
+              if (stageEl === to) {
+                if (stageEl === dayStep) { stageEl.style.display = ""; }
+                else { stageEl.classList.add("open"); }
+              } else {
+                if (stageEl === dayStep) { stageEl.style.display = "none"; }
+                else { stageEl.classList.remove("open"); }
+              }
+            }
+            if (!reduceMotion) {
+              to.classList.remove("step-enter");
+              void to.offsetWidth;
+              to.classList.add("step-enter");
+            }
+            // Anchor the transition at the top of the booking block —
+            // in this window only, so an embedding host page is never
+            // dragged to its own top.
+            scrollWindowToEl(bookSection, false);
+          }
+          if (reduceMotion) {
+            swap();
+          } else {
+            from.classList.add("step-leave");
+            setTimeout(function () {
+              from.classList.remove("step-leave");
+              swap();
+            }, 150);
+          }
+        }
+
+        backLink.addEventListener("click", function () {
+          showStep("time", true);
+        });
+
+        var formBackLink = document.getElementById("formBackLink");
+        if (formBackLink) {
+          formBackLink.addEventListener("click", function () {
+            showStep("time", true);
+          });
+        }
+
+        var timeBackLink = document.getElementById("timeBackLink");
+        if (timeBackLink) {
+          timeBackLink.addEventListener("click", function () {
+            showStep("day", true);
+          });
+        }
+
+
+        if (calPrevBtn) calPrevBtn.addEventListener("click", function () { shiftMonth(-1); });
+        if (calNextBtn) calNextBtn.addEventListener("click", function () { shiftMonth(1); });
+
+        function slotWhen() {
+          var when = dayHeading(selectedSlot) + " at " + timeFmt.format(selectedSlot) + " your time";
+          var differs =
+            etKeyFmt.format(selectedSlot) !== dayKeyFmt.format(selectedSlot) ||
+            etTimeFmt.format(selectedSlot) !== timeFmt.format(selectedSlot);
+          if (differs) {
+            when += " (" + etDayFmt.format(selectedSlot) + " at " + etTimeFmt.format(selectedSlot) + " ET)";
+          }
+          return when;
+        }
+
+        // ONE submit for the whole single-scroll form: details first,
+        // then every question in page order, then the final confirm
+        // tap — the first thing still missing gets pulsed and
+        // scrolled to, so he just works down the page.
+        // Only when everything passes does the booking fire.
+        form.addEventListener("submit", function (e) {
+          e.preventDefault();
+          var name = document.getElementById("fName").value.trim();
+          var email = document.getElementById("fEmail").value.trim();
+          var emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+          function failWith(el, msg) {
+            if (msg) {
+              formError.textContent = msg;
+              formError.classList.add("show");
+            }
+            if (el) {
+              el.classList.remove("needs");
+              void el.offsetWidth;
+              el.classList.add("needs");
+              scrollWindowToEl(el, true);
+              haptic(10);
+              setTimeout(function () { el.classList.remove("needs"); }, 2000);
+            }
+          }
+          if (!name || !emailOk) {
+            failWith(document.getElementById("fName").closest(".field"),
+              "Please add your name — and check the email — so your Zoom link reaches you.");
+            return;
+          }
+          if (!document.getElementById("qPhone").value.trim()) {
+            failWith(wrapPhone, "Please add your phone number.");
+            return;
+          }
+          var checks = questChecks();
+          for (var ci = 0; ci < checks.length; ci++) {
+            if (!checks[ci].ok) {
+              failWith(checks[ci].el, null);
+              return;
+            }
+          }
+          formError.classList.remove("show");
+          visitorName = name;
+          visitorEmail = email;
+          // All checks passed — fire the Lead Save with the phone
+          // filled (alongside, never blocking), then POST the Book
+          // Call. The redirect to the GHL funnel confirmation page
+          // fires ONLY after the Book Call POST resolves successfully,
+          // carrying the visitor's first name and the picked slot. If
+          // the POST fails, he stays on this page in its current state
+          // and can try again.
+          if (finalBtn.dataset.submitting === "1") return;
+          finalBtn.dataset.submitting = "1";
+          var parts = splitName(name);
+          var phone = fullPhone();
+          fireLeadSave(email, name, phone);
+          var payload = {
+            email: email,
+            name: name,
+            firstName: parts.firstName,
+            lastName: parts.lastName,
+            phone: phone,
+            slotISO: selectedSlot.toISOString(),
+            slotStart: slotStartET(selectedSlot),
+            slotEnd: new Date(selectedSlot.getTime() + 30 * 60 * 1000).toISOString(),
+            igUsername: qIg.value.trim(),
+            situation: pillState.situation,
+            profession: pillState.profession,
+            prompted: qPrompt.value.trim(),
+            tried: qTried.value.trim(),
+            budget: pillState.budget,
+            start: pillState.timing,
+            anythingElse: qNote.value.trim()
+          };
+          postJSON(BOOK_CALL_URL, payload)
+            .then(function (res) {
+              if (!res || !res.ok) throw new Error("book call post failed");
+              doneWhen.textContent = slotWhen();
+              if (PREVIEW_MODE) {
+                // Preview: no redirect — land on the booked screen
+                // inside this page.
+                showStep("done");
+                return;
+              }
+              window.location.href =
+                CONFIRM_URL +
+                "?name=" + encodeURIComponent(parts.firstName) +
+                "&when=" + encodeURIComponent(slotWhen());
+            })
+            .catch(function () {
+              finalBtn.dataset.submitting = "";
+            });
+        });
+
+        // Questionnaire (step 3): Raph's dictated final version — exact
+        // wording, exact order. The answers map, in this order, to the
+        // eight HighLevel 'Booking Page' fields (Instagram, relationship
+        // situation, profession, why-now, already-tried, budget range,
+        // start timing, anything-to-know), plus phone.
+        var PILL_GROUPS = [
+          {
+            id: "pgSituation",
+            key: "situation",
+            mount: "mountSituation",
+            label: "What best describes your current relationship situation? (Choose one)",
+            options: [
+              "Married",
+              "Married (Currently Separated)",
+              "Engaged",
+              "Not listed above (I may not be the right coach to help with your current situation)"
+            ]
+          },
+          {
+            id: "pgProfession",
+            key: "profession",
+            mount: "mountProfession",
+            label: "What best describes you professionally right now?",
+            options: [
+              "Established Business Owner / Entrepreneur",
+              "Executive / Senior Leadership",
+              "Medical, Legal, Finance, or Other Specialized Professional",
+              "Sales / High-Performing Professional",
+              "Skilled Trade / Self-Employed Professional",
+              "Currently Between Roles / Rebuilding",
+              "Other"
+            ]
+          },
+          {
+            id: "pgBudget",
+            key: "budget",
+            mount: "mountBudget",
+            label: "This is a 1-to-1 private leadership program. If we're the right fit for each other in solving the problem you mentioned above. What's the monthly investment range that works for you?",
+            options: [
+              "$1K–$2K",
+              "$2K–$4K",
+              "$4K+"
+            ]
+          },
+          {
+            id: "pgTiming",
+            key: "timing",
+            mount: "mountTiming",
+            label: "If we're the right match to solve the problem you mentioned above, how soon would you like to start?",
+            options: [
+              "Right away.",
+              "Within the next 7 days.",
+              "Not sure yet."
+            ]
+          }
+        ];
+        var pillState = {};
+        var pillWraps = {};
+
+        PILL_GROUPS.forEach(function (g) {
+          pillState[g.key] = null;
+          var wrap = document.createElement("div");
+          wrap.className = "pill-group";
+          wrap.id = g.id;
+          var lab = document.createElement("span");
+          lab.className = "pg-label";
+          lab.textContent = g.label;
+          var star = document.createElement("span");
+          star.className = "req";
+          star.setAttribute("aria-hidden", "true");
+          star.textContent = " *";
+          lab.appendChild(star);
+          var row = document.createElement("div");
+          row.className = "pills";
+          row.setAttribute("role", "group");
+          row.setAttribute("aria-label", g.label);
+          g.options.forEach(function (opt) {
+            var pill = document.createElement("button");
+            pill.type = "button";
+            pill.className = "pill";
+            pill.textContent = opt;
+            pill.setAttribute("aria-pressed", "false");
+            pill.addEventListener("click", function () {
+              pillState[g.key] = opt;
+              haptic(10);
+              var all = row.querySelectorAll(".pill");
+              for (var i = 0; i < all.length; i++) {
+                var on = all[i] === pill;
+                all[i].classList.toggle("selected", on);
+                all[i].setAttribute("aria-pressed", on ? "true" : "false");
+              }
+              wrap.classList.remove("needs");
+              updateConfirm();
+            });
+            row.appendChild(pill);
+          });
+          wrap.appendChild(lab);
+          wrap.appendChild(row);
+          document.getElementById(g.mount).appendChild(wrap);
+          pillWraps[g.key] = wrap;
+        });
+
+        var qIg = document.getElementById("qIg");
+        var qNote = document.getElementById("qNote");
+        var qPhone = document.getElementById("qPhone");
+        var qPrompt = document.getElementById("qPrompt");
+        var qTried = document.getElementById("qTried");
+        var wrapIg = document.getElementById("wrapIg");
+        var wrapPhone = document.getElementById("wrapPhone");
+        var wrapPrompt = document.getElementById("wrapPrompt");
+        var wrapTried = document.getElementById("wrapTried");
+        var ackChecked = false;
+
+        // Phone dial code: a compact flag + code selector pre-filled
+        // from the visitor's detected country — Intl timezone first,
+        // browser locale region as the fallback, +1 when neither says.
+        // The submitted phone is always the full international number:
+        // selected dial code + the digits he entered.
+        var COUNTRY_CODES = [
+          ["US", "United States", "1"], ["CA", "Canada", "1"],
+          ["GB", "United Kingdom", "44"], ["IE", "Ireland", "353"],
+          ["AU", "Australia", "61"], ["NZ", "New Zealand", "64"],
+          ["AE", "United Arab Emirates", "971"], ["SA", "Saudi Arabia", "966"],
+          ["QA", "Qatar", "974"], ["KW", "Kuwait", "965"],
+          ["BH", "Bahrain", "973"], ["OM", "Oman", "968"],
+          ["IL", "Israel", "972"], ["JO", "Jordan", "962"],
+          ["LB", "Lebanon", "961"], ["TR", "Turkey", "90"],
+          ["EG", "Egypt", "20"], ["ZA", "South Africa", "27"],
+          ["NG", "Nigeria", "234"], ["GH", "Ghana", "233"],
+          ["KE", "Kenya", "254"], ["MA", "Morocco", "212"],
+          ["IN", "India", "91"], ["PK", "Pakistan", "92"],
+          ["BD", "Bangladesh", "880"], ["LK", "Sri Lanka", "94"],
+          ["NP", "Nepal", "977"], ["SG", "Singapore", "65"],
+          ["MY", "Malaysia", "60"], ["ID", "Indonesia", "62"],
+          ["PH", "Philippines", "63"], ["TH", "Thailand", "66"],
+          ["VN", "Vietnam", "84"], ["HK", "Hong Kong", "852"],
+          ["CN", "China", "86"], ["TW", "Taiwan", "886"],
+          ["JP", "Japan", "81"], ["KR", "South Korea", "82"],
+
+          ["PL", "Poland", "48"], ["DE", "Germany", "49"],
+          ["FR", "France", "33"], ["ES", "Spain", "34"],
+          ["PT", "Portugal", "351"], ["IT", "Italy", "39"],
+          ["NL", "Netherlands", "31"], ["BE", "Belgium", "32"],
+          ["CH", "Switzerland", "41"], ["AT", "Austria", "43"],
+          ["SE", "Sweden", "46"], ["NO", "Norway", "47"],
+          ["DK", "Denmark", "45"], ["FI", "Finland", "358"],
+          ["IS", "Iceland", "354"], ["GR", "Greece", "30"],
+          ["CZ", "Czechia", "420"], ["SK", "Slovakia", "421"],
+          ["HU", "Hungary", "36"], ["RO", "Romania", "40"],
+          ["BG", "Bulgaria", "359"], ["HR", "Croatia", "385"],
+          ["SI", "Slovenia", "386"], ["RS", "Serbia", "381"],
+          ["EE", "Estonia", "372"], ["LV", "Latvia", "371"],
+          ["LT", "Lithuania", "370"], ["CY", "Cyprus", "357"],
+          ["MT", "Malta", "356"], ["LU", "Luxembourg", "352"],
+          ["MC", "Monaco", "377"], ["UA", "Ukraine", "380"],
+          ["RU", "Russia", "7"], ["MX", "Mexico", "52"],
+          ["BR", "Brazil", "55"], ["AR", "Argentina", "54"],
+          ["CL", "Chile", "56"], ["CO", "Colombia", "57"],
+          ["PE", "Peru", "51"], ["VE", "Venezuela", "58"],
+          ["EC", "Ecuador", "593"], ["BO", "Bolivia", "591"],
+          ["PY", "Paraguay", "595"], ["UY", "Uruguay", "598"],
+          ["PA", "Panama", "507"], ["CR", "Costa Rica", "506"],
+          ["GT", "Guatemala", "502"], ["HN", "Honduras", "504"],
+          ["SV", "El Salvador", "503"], ["NI", "Nicaragua", "505"],
+          ["CU", "Cuba", "53"], ["DO", "Dominican Republic", "1809"],
+          ["PR", "Puerto Rico", "1787"], ["JM", "Jamaica", "1876"],
+          ["TT", "Trinidad and Tobago", "1868"], ["BS", "Bahamas", "1242"],
+          ["BB", "Barbados", "1246"], ["FJ", "Fiji", "679"],
+          ["MU", "Mauritius", "230"], ["DZ", "Algeria", "213"],
+          ["TN", "Tunisia", "216"], ["ET", "Ethiopia", "251"],
+          ["UG", "Uganda", "256"], ["TZ", "Tanzania", "255"],
+          ["ZM", "Zambia", "260"], ["ZW", "Zimbabwe", "263"],
+          ["AO", "Angola", "244"], ["MZ", "Mozambique", "258"],
+          ["BW", "Botswana", "267"], ["NA", "Namibia", "264"],
+          ["KH", "Cambodia", "855"], ["LA", "Laos", "856"],
+          ["MM", "Myanmar", "95"], ["BN", "Brunei", "673"]
+        ];
+        var TZ_COUNTRY = {
+          "America/New_York": "US", "America/Detroit": "US",
+          "America/Chicago": "US", "America/Denver": "US",
+          "America/Phoenix": "US", "America/Los_Angeles": "US",
+          "America/Anchorage": "US", "Pacific/Honolulu": "US",
+          "America/Toronto": "CA", "America/Montreal": "CA",
+          "America/Vancouver": "CA", "America/Winnipeg": "CA",
+          "America/Halifax": "CA", "America/St_Johns": "CA",
+          "America/Mexico_City": "MX", "America/Sao_Paulo": "BR",
+          "America/Bogota": "CO", "America/Lima": "PE",
+          "America/Santiago": "CL", "America/Argentina/Buenos_Aires": "AR",
+          "Europe/London": "GB", "Europe/Dublin": "IE",
+          "Europe/Warsaw": "PL", "Europe/Berlin": "DE",
+          "Europe/Paris": "FR", "Europe/Madrid": "ES",
+          "Europe/Lisbon": "PT", "Europe/Rome": "IT",
+          "Europe/Amsterdam": "NL", "Europe/Brussels": "BE",
+          "Europe/Zurich": "CH", "Europe/Vienna": "AT",
+          "Europe/Stockholm": "SE", "Europe/Oslo": "NO",
+          "Europe/Copenhagen": "DK", "Europe/Helsinki": "FI",
+          "Europe/Athens": "GR", "Europe/Prague": "CZ",
+          "Europe/Budapest": "HU", "Europe/Bucharest": "RO",
+          "Europe/Kiev": "UA", "Europe/Kyiv": "UA",
+          "Europe/Moscow": "RU", "Europe/Istanbul": "TR",
+          "Asia/Dubai": "AE", "Asia/Riyadh": "SA",
+          "Asia/Qatar": "QA", "Asia/Kuwait": "KW",
+          "Asia/Karachi": "PK", "Asia/Kolkata": "IN",
+          "Asia/Calcutta": "IN", "Asia/Dhaka": "BD",
+          "Asia/Singapore": "SG", "Asia/Kuala_Lumpur": "MY",
+          "Asia/Jakarta": "ID", "Asia/Manila": "PH",
+          "Asia/Bangkok": "TH", "Asia/Ho_Chi_Minh": "VN",
+          "Asia/Hong_Kong": "HK", "Asia/Shanghai": "CN",
+          "Asia/Taipei": "TW", "Asia/Tokyo": "JP",
+          "Asia/Seoul": "KR", "Asia/Jerusalem": "IL",
+          "Asia/Tel_Aviv": "IL", "Australia/Sydney": "AU",
+          "Australia/Melbourne": "AU", "Australia/Brisbane": "AU",
+          "Australia/Perth": "AU", "Australia/Adelaide": "AU",
+          "Australia/Hobart": "AU", "Australia/Darwin": "AU",
+          "Pacific/Auckland": "NZ", "Africa/Lagos": "NG",
+          "Africa/Johannesburg": "ZA", "Africa/Nairobi": "KE",
+          "Africa/Cairo": "EG", "Africa/Accra": "GH"
+        };
+
+        var qCountry = document.getElementById("qCountry");
+        var dialByCc = {};
+        function flagEmoji(cc) {
+          return String.fromCodePoint(
+            0x1F1E6 + cc.charCodeAt(0) - 65,
+            0x1F1E6 + cc.charCodeAt(1) - 65
+          );
+        }
+        COUNTRY_CODES.forEach(function (c) {
+          dialByCc[c[0]] = c[2];
+          var opt = document.createElement("option");
+          opt.value = c[0];
+          opt.textContent = flagEmoji(c[0]) + " +" + c[2];
+          opt.title = c[1] + " +" + c[2];
+          qCountry.appendChild(opt);
+        });
+        function detectCountry() {
+          var tz = "";
+          try {
+            tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+          } catch (e) { /* detection is a convenience, never a blocker */ }
+          if (tz && TZ_COUNTRY[tz]) return TZ_COUNTRY[tz];
+          if (tz.indexOf("Australia/") === 0) return "AU";
+          var langs = navigator.languages || [navigator.language || ""];
+          for (var i = 0; i < langs.length; i++) {
+            var parts = String(langs[i]).split(/[-_]/);
+            for (var j = 1; j < parts.length; j++) {
+              var cc = parts[j].toUpperCase();
+              if (/^[A-Z]{2}$/.test(cc) && dialByCc[cc]) return cc;
+            }
+          }
+          return "US";
+        }
+        qCountry.value = detectCountry();
+
+        function fullPhone() {
+          var code = dialByCc[qCountry.value] || "1";
+          var digits = qPhone.value.replace(/\D/g, "");
+          if (!digits) return "";
+          if (digits.indexOf("00" + code) === 0) digits = digits.slice(2);
+          if (digits.indexOf(code) === 0 && digits.length > code.length + 6) {
+            return "+" + digits;
+          }
+          digits = digits.replace(/^0+/, "");
+          return "+" + code + digits;
+        }
+
+        // Required means answered — nothing more. There is NO minimum
+        // length or word count on any answer: the previous build
+        // silently demanded a multi-word minimum on the two long-text
+        // answers, so a man could fill every asterisked field, check
+        // the box, and still face a CONFIRM button that never enabled,
+        // with no hint anywhere about why and no request ever firing
+        // (the Oct 28 silent-Confirm failure). Any non-empty answer
+        // counts; the optional "anything else" field is not checked.
+        function questChecks() {
+          return [
+            { ok: qIg.value.trim().length > 0, el: wrapIg },
+            { ok: !!pillState.situation, el: pillWraps.situation },
+            { ok: !!pillState.profession, el: pillWraps.profession },
+            { ok: qPrompt.value.trim().length > 0, el: wrapPrompt },
+            { ok: qTried.value.trim().length > 0, el: wrapTried },
+            { ok: !!pillState.budget, el: pillWraps.budget },
+            { ok: !!pillState.timing, el: pillWraps.timing },
+            { ok: qPhone.value.trim().length > 0, el: wrapPhone },
+            { ok: ackChecked, el: ackRow }
+          ];
+        }
+
+        function updateConfirm() {
+          var nameOk = document.getElementById("fName").value.trim().length > 0;
+          var emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(document.getElementById("fEmail").value.trim());
+          var allOk = nameOk && emailOk &&
+            questChecks().every(function (c) { return c.ok; });
+          finalBtn.classList.toggle("locked", !allOk);
+          finalBtn.setAttribute("aria-disabled", allOk ? "false" : "true");
+        }
+
+        [qIg, qPhone, qPrompt, qTried,
+         document.getElementById("fName"), document.getElementById("fEmail")].forEach(function (input) {
+          function sync() {
+            var wrap = input.closest(".field");
+            if (wrap) wrap.classList.remove("needs");
+            updateConfirm();
+          }
+          // Listen on every channel a value can change through —
+          // typing, paste, autofill, and programmatic fill — so the
+          // validator state can never silently drift from what's
+          // actually in the fields.
+          input.addEventListener("input", sync);
+          input.addEventListener("change", sync);
+          input.addEventListener("keyup", sync);
+        });
+
+        ackRow.addEventListener("click", function () {
+          ackChecked = ackRow.classList.toggle("checked");
+          ackRow.setAttribute("aria-pressed", ackChecked ? "true" : "false");
+          ackRow.classList.remove("needs");
+          haptic(10);
+          updateConfirm();
+        });
+
+        // Confirm is the form's own submit button now — clicking it
+        // (or pressing Enter in a field) runs the single-scroll form's
+        // submit handler above, which validates everything in page
+        // order and books. No separate click handler lives here.
+
+        updateConfirm();
+        updateStickyPick();
+        updateStickyVisibility();
+
+        renderDays();
+
+        // Live slots feed: on load, fetch the published feed and, if it
+        // returns usable future slots, re-render the day cards from it
+        // — replacing the embedded snapshot. If the fetch fails or
+        // returns nothing usable, the snapshot rendering above stands.
+        // A visitor who has already started picking is never disturbed.
+        try {
+          fetch(SLOTS_FEED_URL + "?v=" + Date.now())
+            .then(function (res) {
+              if (!res.ok) throw new Error("slots feed " + res.status);
+              return res.json();
+            })
+            .then(function (data) {
+              if (!data || !Array.isArray(data.slots)) return;
+              var now = Date.now();
+              var future = data.slots.filter(function (iso) {
+                var t = new Date(iso).getTime();
+                return !isNaN(t) && t > now;
+              });
+              if (!future.length) return;
+              if (dayPicked || selectedSlot || currentStep !== "day") return;
+              var fresh = buildGroups(future);
+              if (!fresh.length) return;
+              groups = fresh;
+              selectedSlot = null;
+              selectedGroup = null;
+              calCursor = null;
+              chipsEl.innerHTML = "";
+              renderDays();
+            })
+            .catch(function () { /* keep the embedded snapshot */ });
+        } catch (e) { /* keep the embedded snapshot */ }
+      })();
+    </script>
+  </body>
+</html>
