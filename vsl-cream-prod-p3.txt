@@ -1,3 +1,4 @@
+
     <script>
       
       // Booking flow (stepped preview): day -> time -> one single-scroll form (details + questions + confirm) -> booked.
