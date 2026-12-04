@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Unshakeable Calm Leader - By Coach Raph</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #faf7f2; }
+  body {
+    background: #faf7f2;
+    color: #17150f;
+    font-family: Inter, "Optimistic AI VF", system-ui, sans-serif;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: safe center;
+    text-align: center;
+    padding: 18px 22px;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+  .wrap { width: 100%; max-width: 430px; display: flex; flex-direction: column; align-items: center; }
+  .bgfix { position: fixed; inset: 0; background: #faf7f2; z-index: -1; }
+  .logo { width: 150px; height: auto; margin-top: 14px; margin-bottom: 16px; }
+  h1 { font-family: "Playfair Display", Georgia, serif; font-size: 34px; line-height: 1.15; font-weight: 600; letter-spacing: 0.2px; color: #17150f; }
+  .by { margin-top: 10px; font-size: 13px; font-weight: 600; letter-spacing: 2.5px; text-transform: uppercase; color: #8a6520; }
+  .player { margin-top: 22px; display: flex; flex-direction: column; align-items: center; width: 100%; }
+  .controls { display: flex; align-items: center; gap: 20px; }
+  .skipbtn {
+    background: #ffffff; border: 1px solid #e3dac7; color: #17150f;
+    border-radius: 999px; padding: 8px 15px; font-size: 13px; font-weight: 600;
+    font-family: inherit; cursor: pointer;
+  }
+  #playBtn {
+    width: 84px; height: 84px; border-radius: 50%;
+    background: #17150f; color: #faf7f2;
+    border: none; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 10px 28px rgba(23,21,15,0.22);
+  }
+  #playBtn svg { width: 38px; height: 38px; fill: #faf7f2; }
+  .bar {
+    margin-top: 20px; width: 100%; height: 6px; border-radius: 3px;
+    background: #e3dac7; cursor: pointer; position: relative;
+  }
+  #fill { height: 100%; width: 0%; border-radius: 3px; background: #8a6520; }
+  .times { margin-top: 10px; width: 100%; display: flex; justify-content: space-between; font-size: 13px; color: #7a7261; }
+  .speedrow { margin-top: 12px; display: flex; gap: 8px; }
+  .speedrow button {
+    background: #ffffff; border: 1px solid #e3dac7;
+    color: #17150f; border-radius: 999px; padding: 6px 14px;
+    font-size: 13px; font-family: inherit; cursor: pointer;
+  }
+  .speedrow button.active { background: #17150f; color: #faf7f2; border-color: #17150f; font-weight: 700; }
+  .divider { width: 54px; height: 1px; background: #e3dac7; margin: 20px 0 16px; }
+  .notime { font-size: 19px; font-weight: 700; color: #17150f; }
+  #emailBtn {
+    margin-top: 14px; width: 100%;
+    background: #ffffff; color: #17150f;
+    border: 1.5px solid #17150f; border-radius: 10px;
+    padding: 14px 16px; font-size: 16px; font-weight: 600; cursor: pointer;
+    font-family: inherit;
+  }
+  .sub { margin-top: 14px; font-size: 14px; line-height: 1.5; color: #7a7261; }
+  #emailBox { display: none; margin-top: 16px; width: 100%; }
+  #emailInput {
+    width: 100%; padding: 14px 16px; border-radius: 10px;
+    border: 1.5px solid #e3dac7; background: #ffffff; color: #17150f;
+    font-size: 16px; font-family: inherit; text-align: center;
+  }
+  #sendBtn {
+    margin-top: 10px; width: 100%;
+    background: #17150f; color: #faf7f2; border: none; border-radius: 10px;
+    padding: 14px 16px; font-size: 16px; font-weight: 700; cursor: pointer;
+    font-family: inherit;
+  }
+  #doneMsg { display: none; margin-top: 16px; font-size: 16px; font-weight: 600; color: #17150f; line-height: 1.5; }
+  .ready { margin-top: 18px; font-size: 13px; color: #7a7261; line-height: 1.55; }
+  @media (max-height: 760px) {
+    .logo { width: 132px; margin-top: 6px; margin-bottom: 10px; }
+    h1 { font-size: 30px; }
+    .player { margin-top: 14px; }
+    #playBtn { width: 72px; height: 72px; }
+    #playBtn svg { width: 32px; height: 32px; }
+    .bar { margin-top: 14px; }
+    .divider { margin: 14px 0 12px; }
+    .ready { margin-top: 12px; }
+  }
+  .booklink { color: #8a6520; text-decoration: underline; text-underline-offset: 3px; }
+  body.open .logo { width: 120px; margin-top: 4px; margin-bottom: 10px; }
+  body.open .player { margin-top: 12px; }
+  body.open #playBtn { width: 72px; height: 72px; }
+  body.open #playBtn svg { width: 32px; height: 32px; }
+  body.open .divider { margin: 14px 0 12px; }
+  body.open .ready { margin-top: 12px; }
+</style>
+</head>
+<body>
+  <div class="bgfix"></div>
+  <div class="wrap">
+    <img class="logo" src="https://files.leadconnectorhq.com/file/6b11dd195a8392240d04590f/calm-logo-transparent.png" alt="Calm">
+    <h1>The Unshakeable<br>Calm Leader</h1>
+    <div class="by">By Coach Raph</div>
+
+    <div class="player">
+      <div class="controls">
+        <button class="skipbtn" id="backBtn" aria-label="Back 5 seconds">-5s</button>
+        <button id="playBtn" aria-label="Play">
+          <svg id="playIcon" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg>
+          <svg id="pauseIcon" viewBox="0 0 24 24" style="display:none"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
+        </button>
+        <button class="skipbtn" id="fwdBtn" aria-label="Forward 5 seconds">+5s</button>
+      </div>
+      <div class="bar" id="bar"><div id="fill"></div></div>
+      <div class="times"><span id="cur">0:00</span><span id="dur">14:10</span></div>
+      <div class="speedrow">
+        <button data-speed="1" class="active">1x</button>
+        <button data-speed="1.2">1.2x</button>
+        <button data-speed="1.5">1.5x</button>
+        <button data-speed="2">2x</button>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="notime">No time to listen now?</div>
+    <button id="emailBtn">Click here and I'll send it to your email</button>
+    <div class="sub">Listen on your drive home or at the gym tonight.<br>P.S. I'll also send you a PDF copy of it to read as well.</div>
+
+    <div id="emailBox">
+      <input id="emailInput" type="email" placeholder="What's the best email?" autocomplete="email">
+      <button id="sendBtn">Send it to me</button>
+    </div>
+    <div id="doneMsg">Done. Check your email in a few minutes.<br>(Please double-check your spam/promotions tab.)</div>
+
+    <div class="ready">Ready to join the top 1% of high-earning husbands who deeply love their wives and have partnered with me to successfully master calm leadership during tension?<br><a class="booklink" href="https://offer.calm-enterprises-inc.com/private-clarity-call-vsl?utm_source=unshakeable_calm_leader&utm_medium=audio&utm_campaign=unshakeable_calm_leader_audio">Book a private call</a></div>
+  </div>
+
+  <audio id="audio" preload="metadata" src="https://files.leadconnectorhq.com/file/6b11dd375a8392240d045df9/the-unshakeable-calm-leader-audio.mp3"></audio>
+
+<script>
+  var audio = document.getElementById('audio');
+  var playBtn = document.getElementById('playBtn');
+  var playIcon = document.getElementById('playIcon');
+  var pauseIcon = document.getElementById('pauseIcon');
+  var fill = document.getElementById('fill');
+  var cur = document.getElementById('cur');
+  var dur = document.getElementById('dur');
+  var bar = document.getElementById('bar');
+
+  function fmt(s) {
+    if (isNaN(s)) return '0:00';
+    var m = Math.floor(s / 60), r = Math.floor(s % 60);
+    return m + ':' + (r < 10 ? '0' : '') + r;
+  }
+  audio.addEventListener('loadedmetadata', function () { dur.textContent = fmt(audio.duration); });
+  playBtn.addEventListener('click', function () {
+    if (audio.paused) { audio.play(); } else { audio.pause(); }
+  });
+  audio.addEventListener('play', function () { playIcon.style.display = 'none'; pauseIcon.style.display = 'block'; });
+  audio.addEventListener('pause', function () { playIcon.style.display = 'block'; pauseIcon.style.display = 'none'; });
+  audio.addEventListener('timeupdate', function () {
+    if (audio.duration) { fill.style.width = (audio.currentTime / audio.duration * 100) + '%'; }
+    cur.textContent = fmt(audio.currentTime);
+  });
+  var speedBtns = document.querySelectorAll('.speedrow button');
+  speedBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      audio.playbackRate = parseFloat(btn.getAttribute('data-speed'));
+      speedBtns.forEach(function (b) { b.classList.remove('active'); });
+      btn.classList.add('active');
+    });
+  });
+  document.getElementById('backBtn').addEventListener('click', function () {
+    audio.currentTime = Math.max(0, audio.currentTime - 5);
+  });
+  document.getElementById('fwdBtn').addEventListener('click', function () {
+    if (audio.duration) { audio.currentTime = Math.min(audio.duration, audio.currentTime + 5); }
+  });
+  function seekTo(e) {
+    var rect = bar.getBoundingClientRect();
+    var pct = (e.clientX - rect.left) / rect.width;
+    pct = Math.max(0, Math.min(1, pct));
+    if (audio.duration) { audio.currentTime = pct * audio.duration; }
+  }
+  var scrubbing = false;
+  bar.addEventListener('pointerdown', function (e) {
+    scrubbing = true;
+    if (bar.setPointerCapture) { try { bar.setPointerCapture(e.pointerId); } catch (err) {} }
+    seekTo(e);
+  });
+  bar.addEventListener('pointermove', function (e) { if (scrubbing) { seekTo(e); } });
+  bar.addEventListener('pointerup', function () { scrubbing = false; });
+  bar.addEventListener('pointercancel', function () { scrubbing = false; });
+  bar.addEventListener('click', function (e) { seekTo(e); });
+
+  var emailBtn = document.getElementById('emailBtn');
+  var emailBox = document.getElementById('emailBox');
+  var sendBtn = document.getElementById('sendBtn');
+  var emailInput = document.getElementById('emailInput');
+  var doneMsg = document.getElementById('doneMsg');
+  emailBtn.addEventListener('click', function () {
+    document.body.classList.add('open');
+    emailBox.style.display = 'block';
+    emailBtn.style.display = 'none';
+    emailBox.scrollIntoView({ block: 'nearest' });
+    emailInput.focus();
+  });
+  sendBtn.addEventListener('click', function () {
+    if (!emailInput.value || emailInput.value.indexOf('@') < 0) { emailInput.focus(); return; }
+    emailBox.style.display = 'none';
+    doneMsg.style.display = 'block';
+  });
+</script>
+</body>
+</html>
