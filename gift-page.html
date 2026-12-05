@@ -138,6 +138,12 @@
     </div>
     <div id="doneMsg">Done. Check your email in a few minutes.<br>(Please double-check your spam/promotions tab.)</div>
 
+    <form id="giftForm" method="POST" action="https://services.leadconnectorhq.com/hooks/bwnJzrBmRUq76lvytxyM/webhook-trigger/834a0ef6-c2a0-4563-b007-5ba69a48637c" target="giftSink" style="display:none">
+      <input type="hidden" id="giftEmail" name="email" value="">
+      <input type="hidden" id="giftEmail2" name="Email" value="">
+    </form>
+    <iframe name="giftSink" style="display:none" title=""></iframe>
+
     <div class="ready">Ready to join the top 1% of high-earning husbands who deeply love their wives and have partnered with me to successfully master calm leadership during tension?<br><a class="booklink" href="https://offer.calm-enterprises-inc.com/private-clarity-call-vsl?utm_source=unshakeable_calm_leader&utm_medium=audio&utm_campaign=unshakeable_calm_leader_audio">Book a private call</a></div>
   </div>
 
@@ -213,6 +219,9 @@
   });
   sendBtn.addEventListener('click', function () {
     if (!emailInput.value || emailInput.value.indexOf('@') < 0) { emailInput.focus(); return; }
+    document.getElementById('giftEmail').value = emailInput.value;
+    document.getElementById('giftEmail2').value = emailInput.value;
+    document.getElementById('giftForm').submit();
     emailBox.style.display = 'none';
     doneMsg.style.display = 'block';
   });
