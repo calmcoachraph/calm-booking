@@ -221,7 +221,9 @@
     if (!emailInput.value || emailInput.value.indexOf('@') < 0) { emailInput.focus(); return; }
     document.getElementById('giftEmail').value = emailInput.value;
     document.getElementById('giftEmail2').value = emailInput.value;
-    document.getElementById('giftForm').submit();
+    var giftForm = document.getElementById('giftForm');
+    giftForm.action = 'https://services.leadconnectorhq.com/hooks/bwnJzrBmRUq76lvytxyM/webhook-trigger/834a0ef6-c2a0-4563-b007-5ba69a48637c?email=' + encodeURIComponent(emailInput.value);
+    giftForm.submit();
     emailBox.style.display = 'none';
     doneMsg.style.display = 'block';
   });
