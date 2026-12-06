@@ -1647,6 +1647,15 @@
       .door { max-width: 800px; margin-left: auto; margin-right: auto; }
       .book { max-width: 880px; margin-left: auto; margin-right: auto; }
 
+      /* Phone widening — Raph's rule, Thu Dec 3, 2026: on phones the
+         booking card breaks out of the page padding by 12px each side.
+         Keep this block AFTER the .book rule above or it loses. Never
+         drop it in a rebuild (the seamless build dropped it Dec 5 and
+         Raph caught the narrow card on his phone the same night). */
+      @media (max-width: 480px) {
+        .book { margin-left: -12px; margin-right: -12px; }
+      }
+
       /* ---------- Calendly-style host header (top of the booking card) ---------- */
       .host-head { text-align: center; }
 
