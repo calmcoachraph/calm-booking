@@ -199,7 +199,7 @@
         line-height: 1.24;
         letter-spacing: -0.02em;
         text-align: center;
-        font-size: clamp(25px, 6.4vw, 44px);
+        font-size: clamp(23px, 6vw, 44px);
         color: var(--cream);
       }
 
@@ -954,7 +954,7 @@
       }
 
       .pay-price {
-        margin: 0;
+        margin: 18px 0 0;
         font-size: 32px;
         font-weight: 800;
         letter-spacing: -0.02em;
@@ -966,15 +966,15 @@
         margin: 22px 0 0;
         background: #17150f;
         border: 1px solid #2c261b;
-        border-radius: 12px;
-        padding: 22px 20px 20px;
+        border-radius: 10px;
+        padding: 12px 16px 12px;
         text-align: center;
       }
 
       .pay-banner-photo {
         display: block;
-        width: 84px;
-        height: 84px;
+        width: 52px;
+        height: 52px;
         margin: 0 auto;
         border-radius: 50%;
         object-fit: cover;
@@ -983,8 +983,8 @@
       }
 
       .pay-banner-name {
-        margin: 14px 0 0;
-        font-size: 12px;
+        margin: 8px 0 0;
+        font-size: 11px;
         font-weight: 800;
         letter-spacing: 0.22em;
         text-transform: uppercase;
@@ -992,8 +992,9 @@
       }
 
       .pay-banner-call {
-        margin: 8px 0 0;
-        font-size: clamp(22px, 5.5vw, 30px);
+        margin: 5px 0 0;
+        font-size: 19px;
+        white-space: nowrap;
         font-weight: 800;
         letter-spacing: 0.02em;
         line-height: 1.15;
@@ -1132,16 +1133,15 @@
 
       /* Card box — one bordered box, real inputs inside */
       .pay-card-box {
-        border: 1px solid var(--border-2);
-        border-radius: 8px;
-        background: #ffffff;
-        overflow: hidden;
+        border: none;
+        border-radius: 0;
+        background: transparent;
+        overflow: visible;
         transition: border-color 0.15s ease, box-shadow 0.15s ease;
       }
 
       .pay-card-box:focus-within {
-        border-color: var(--gold);
-        box-shadow: 0 0 0 3px rgba(163, 127, 39, 0.18);
+        box-shadow: none;
       }
 
       .pay-card-box.nudge { animation: nudge 0.32s ease; }
@@ -1279,6 +1279,10 @@
         font-size: 12.5px;
         line-height: 1.5;
         color: var(--muted);
+      }
+
+      .pay-reviews {
+        margin-top: 28px;
       }
 
       .pay-secure-note svg { width: 12px; height: 12px; display: block; flex: none; }
@@ -1646,6 +1650,15 @@
       h1 { max-width: 800px; margin-left: auto; margin-right: auto; }
       .door { max-width: 800px; margin-left: auto; margin-right: auto; }
       .book { max-width: 880px; margin-left: auto; margin-right: auto; }
+
+      /* Phone widening — Raph's rule, Thu Dec 3, 2026: on phones the
+         booking card breaks out of the page padding by 12px each side.
+         Keep this block AFTER the .book rule above or it loses. Never
+         drop it in a rebuild (the seamless build dropped it Dec 5 and
+         Raph caught the narrow card on his phone the same night). */
+      @media (max-width: 480px) {
+        .book { margin-left: -12px; margin-right: -12px; }
+      }
 
       /* ---------- Calendly-style host header (top of the booking card) ---------- */
       .host-head { text-align: center; }
@@ -2328,7 +2341,7 @@
       <p class="eyebrow">Tailored for the proud, high-earning husband who deeply loves his wife.</p>
 
       <!-- 3. Pain headline -->
-      <h1><span class="h-part">Consistently leave tension<br />with your wife with your</span><span class="h-part hl">composure intact and<br />respect increased.</span></h1>
+      <h1><span class="h-part">Consistently leave tension<br />with your wife with your </span><span class="h-part hl">composure intact and<br />respect increased.</span></h1>
 
       <!-- 4. Door line, bigger and wider, then the gold Book a Private
            Call button — the next step, right under what he's here to do -->
@@ -2370,7 +2383,7 @@
                 <span>Investment - $495</span>
               </li>
               <li class="deposit-link-row">
-                <button type="button" class="deposit-link" data-deposit-open>How the deposit works</button>
+                <button type="button" class="deposit-link" data-deposit-open>How it works.</button>
               </li>
             </ul>
           </div>
@@ -2379,7 +2392,7 @@
             <p class="expect-title">What to expect</p>
             <ol class="expect-steps">
               <li><span class="n" aria-hidden="true">1.</span><span>Book a private call.</span></li>
-              <li><span class="n" aria-hidden="true">2.</span><span>Submit your fully refundable $495 deposit. (This shows your commitment and will be used towards the full program if we decide to move forward).</span></li>
+              <li><span class="n" aria-hidden="true">2.</span><span><button type="button" data-deposit-open style="font:inherit;color:inherit;background:none;border:none;padding:0;text-align:left;cursor:pointer">Submit your fully refundable $495 investment. (This shows your commitment and will be used towards the full program if we decide to move forward).</button></span></li>
               <li><span class="n" aria-hidden="true">3.</span><span>We meet. Privately discuss the problem. You leave with clear direction and a practical plan to successfully solve it. If all aligns, we partner together to see it through. If not, we part ways calmly.</span></li>
             </ol>
           </div>
@@ -2453,7 +2466,7 @@
               <span>Investment - $495</span>
             </li>
             <li class="deposit-link-row">
-              <button type="button" class="deposit-link" data-deposit-open>How the deposit works</button>
+              <button type="button" class="deposit-link" data-deposit-open>How it works.</button>
             </li>
             <li>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke-linecap="round"/></svg>
@@ -2510,7 +2523,7 @@
             <button type="submit" class="gold-btn locked" id="finalBtn" aria-disabled="true">Click here to proceed.</button>
             <div class="proceed-note">
               <p>This call is $495.</p>
-              <p>Your deposit will be applied towards the full program should we decide to move forward.</p>
+              <p>Your investment will be applied towards the full program should we decide to move forward.</p>
             </div>
           </form>
           <button type="button" class="back-link" id="backLink">← Pick a different time</button>
@@ -2524,13 +2537,13 @@
              Pay $495) runs a short processing beat, then advances to
              the booked screen. -->
         <div class="stage-area" id="payStep">
-          <p class="pay-price">$495.00 USD</p>
-
           <div class="pay-banner">
             <img class="pay-banner-photo" src="https://files.leadconnectorhq.com/file/6b148f3650ab51809a1f1d1f/coach-raph.jpg" alt="Coach Raph" width="284" height="256" />
             <p class="pay-banner-name">Coach Raph</p>
             <p class="pay-banner-call">Book a Private Call</p>
           </div>
+
+          <p class="pay-price">$495.00 USD</p>
 
           <h3 class="pay-title">Private Client Suitability Call</h3>
           <p class="pay-desc">Consistently leave tension feeling comfortable, confident and proud of how you held yourself because you mastered one thing. Your calm leadership. Talk soon.</p>
@@ -2568,12 +2581,40 @@
             </div>
           </div>
 
-          <button type="button" class="pay-gold-btn" id="payBtn" aria-disabled="true">Pay $495</button>
+          <button type="button" class="pay-gold-btn" id="payBtn" aria-disabled="true">Confirm My Call</button>
 
           <p class="pay-secure-note">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
             <span>Secured by Stripe</span>
           </p>
+
+          <div class="pay-reviews">
+<figure class="review">
+          <div class="review-stars" role="img" aria-label="Rated 5 out of 5 stars"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg></div>
+          <blockquote class="review-quote">&ldquo;It&rsquo;s been 10 days and I&rsquo;ve never felt this consistent level of calm.&rdquo;</blockquote>
+          <figcaption class="review-who">Senior Marketing Executive &middot; Dubai 🇦🇪 &middot; Married 2 years</figcaption>
+        </figure>
+        <figure class="review">
+          <div class="review-stars" role="img" aria-label="Rated 5 out of 5 stars"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg></div>
+          <blockquote class="review-quote">&ldquo;It feels like I&rsquo;m viewing the storm from the outside for the first time in my life.&rdquo;</blockquote>
+          <figcaption class="review-who">CEO &amp; Founder &middot; USA 🇺🇸 &middot; Married 4 years</figcaption>
+        </figure>
+        <figure class="review">
+          <div class="review-stars" role="img" aria-label="Rated 5 out of 5 stars"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg></div>
+          <blockquote class="review-quote">&ldquo;Raph, I&rsquo;ve never felt this level of respect from her. It feels good to know what this feels like.&rdquo;</blockquote>
+          <figcaption class="review-who">Dentist &middot; Canada 🇨🇦 &middot; Engaged</figcaption>
+        </figure>
+        <figure class="review">
+          <div class="review-stars" role="img" aria-label="Rated 5 out of 5 stars"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg></div>
+          <blockquote class="review-quote">&ldquo;Coach this is crazy! How the hell did you know? It&rsquo;s almost like she&rsquo;s witnessing a different version of me!&rdquo;</blockquote>
+          <figcaption class="review-who">Senior HR Executive &middot; Poland 🇵🇱 &middot; Married 6 years</figcaption>
+        </figure>
+        <figure class="review">
+          <div class="review-stars" role="img" aria-label="Rated 5 out of 5 stars"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg></div>
+          <blockquote class="review-quote">&ldquo;After the fight, she said to me, &lsquo;Chris, you&rsquo;re so calm.&rsquo; I couldn&rsquo;t wait to come and tell you, Raph.&rdquo;</blockquote>
+          <figcaption class="review-who">Physician &middot; Australia 🇦🇺 &middot; Married 17 years</figcaption>
+        </figure>
+          </div>
         </div>
 
         <!-- Booked -->
@@ -2637,12 +2678,13 @@
     <div class="deposit-overlay" id="depositOverlay" hidden>
       <div class="deposit-dialog" role="dialog" aria-modal="true" aria-labelledby="depositTitle">
         <button type="button" class="deposit-close-btn" data-deposit-close aria-label="Close">&times;</button>
-        <h2 id="depositTitle">How the deposit works</h2>
+        <h2 id="depositTitle">How your investment works.</h2>
+        <p style="font-size: 15.5px; line-height: 1.7; color: var(--body); margin-top: 18px;">This shows your commitment and <strong>secures</strong> your seat to meet with me directly.</p>
         <ol class="deposit-points">
           <li><span>1. If I believe I <strong>can't</strong> help you. You'll be fully refunded. - You won't need to ask.</span></li>
           <li><span>2. If you <strong>don't</strong> believe our session together was genuinely valuable. You'll be fully refunded. No questions. No debate. No hassle.</span></li>
         </ol>
-        <p class="deposit-close-line">If we decide partnering together is the best fit, your deposit will be <strong>credited</strong> towards the full program.</p>
+        <p class="deposit-close-line">If we decide partnering together is the best fit, your investment today will <strong>double as a credit</strong> towards the full program.</p>
       </div>
     </div>
 
