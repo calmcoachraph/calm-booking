@@ -1286,6 +1286,23 @@
       }
 
       .pay-secure-note svg { width: 12px; height: 12px; display: block; flex: none; }
+      .pay-update-note {
+        margin: 10px 0 0;
+        text-align: center;
+        font-size: 12.5px;
+        line-height: 1.5;
+        color: #8a8574;
+      }
+      .pay-update-link {
+        background: none;
+        border: none;
+        padding: 0;
+        font: inherit;
+        color: #9a7b24;
+        font-weight: 600;
+        text-decoration: underline;
+        cursor: pointer;
+      }
 
       @media (max-width: 480px) {
         .pay-express { grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -2588,6 +2605,11 @@
             <span>Secured by Stripe</span>
           </p>
 
+          <p class="pay-update-note">
+            Need to update your time or information?
+            <button type="button" class="pay-update-link" id="payUpdateLink">Click here</button>
+          </p>
+
           <div class="pay-reviews">
 <figure class="review">
           <div class="review-stars" role="img" aria-label="Rated 5 out of 5 stars"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg></div>
@@ -3234,6 +3256,13 @@
         var timeBackLink = document.getElementById("timeBackLink");
         if (timeBackLink) {
           timeBackLink.addEventListener("click", function () {
+            showStep("day", true);
+          });
+        }
+
+        var payUpdateLink = document.getElementById("payUpdateLink");
+        if (payUpdateLink) {
+          payUpdateLink.addEventListener("click", function () {
             showStep("day", true);
           });
         }
